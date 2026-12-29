@@ -498,7 +498,7 @@ Tb710fuSlotDetectUefiSlot (
   UINTN                      EntryIndex;
   UINT8                      Slot;
   UINT8                      Found;
-  UINT8                      Buffer[4096];
+  UINT8                      *Buffer;
   CHAR8                      NameAscii[36];
 
   EFI_GUID                   *ProtoGuid;
@@ -508,8 +508,14 @@ Tb710fuSlotDetectUefiSlot (
   }
   *UefiSlot = TB710FU_SLOT_UNKNOWN;
 
+  Buffer = AllocatePool (8192);
+  if (Buffer == NULL) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
   Status = LocateSlotDiskHandles (&HandleCount, &Handles, &ProtoGuid);
   if (EFI_ERROR (Status)) {
+    FreePool (Buffer);
     return Status;
   }
 
@@ -546,20 +552,22 @@ Tb710fuSlotDetectUefiSlot (
         continue;
       }
       if (EFI_ERROR (GptReadBytes (DiskIo, BlockIo, MultU64x32 (Entries[EntryIndex].StartingLBA, BlockIo->Media->BlockSize),
-                                   sizeof (Buffer), Buffer))) {
+                                   8192, Buffer))) {
         continue;
       }
       //
       // 1) 裸 FV 头（偏移 0x28 为 _FVH）
-      // 2) Android boot v4 封装的本 UEFI 镜像（kernel_size < 4 MiB 且 ramdisk_size == 0；
-      //    原厂 Android 内核 > 15 MiB，不会误判）
+      // 2) Android boot v4 封装的本 UEFI 镜像（kernel_size < 4 MiB、ramdisk_size == 0 且
+      //    偏移 4096 处为 gzip 头 0x1F 0x8B，即 gzip(BootShim + SILICIUM_UEFI.fd)，
+      //    从而与对槽未压缩的纯 U-Boot（ARMd）明确区分）
       //
       if (CompareMem (Buffer + 40, "_FVH", 4) == 0) {
         Found |= (Slot == TB710FU_SLOT_A) ? 0x1 : 0x2;
       } else if (CompareMem (Buffer, "ANDROID!", 8) == 0) {
         UINT32  KernelSize  = ReadUnaligned32 ((CONST UINT32 *)(Buffer + 8));
         UINT32  RamdiskSize = ReadUnaligned32 ((CONST UINT32 *)(Buffer + 12));
-        if ((KernelSize > 0) && (KernelSize < 4U * 1024U * 1024U) && (RamdiskSize == 0)) {
+        if ((KernelSize > 0) && (KernelSize < 4U * 1024U * 1024U) && (RamdiskSize == 0) &&
+            (Buffer[4096] == 0x1F) && (Buffer[4097] == 0x8B)) {
           Found |= (Slot == TB710FU_SLOT_A) ? 0x1 : 0x2;
         }
       }
@@ -567,6 +575,7 @@ Tb710fuSlotDetectUefiSlot (
     FreePool (Entries);
   }
   FreePool (Handles);
+  FreePool (Buffer);
 
   if (Found == 0x1) {
     *UefiSlot = TB710FU_SLOT_A;
@@ -575,6 +584,15 @@ Tb710fuSlotDetectUefiSlot (
   if (Found == 0x2) {
     *UefiSlot = TB710FU_SLOT_B;
     return EFI_SUCCESS;
+  }
+  // 兜底：当前正在执行的就是本 UEFI 自身，若两槽判定不唯一则直接使用当前活动槽
+  {
+    TB710FU_SLOT_INFO  Info;
+    if (!EFI_ERROR (Tb710fuSlotQuery (&Info, NULL, NULL, NULL)) &&
+        ((Info.ActiveSlot == TB710FU_SLOT_A) || (Info.ActiveSlot == TB710FU_SLOT_B))) {
+      *UefiSlot = Info.ActiveSlot;
+      return EFI_SUCCESS;
+    }
   }
   return EFI_NOT_FOUND;
 }
