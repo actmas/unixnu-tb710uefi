@@ -31,11 +31,11 @@ jobs:
           path: Mu-Silicium
           persist-credentials: false
 
-      - name: Checkout UniXNU/DarwinBoot (32 MiB 16K-aligned)
+      - name: Checkout UniXNU/DarwinBoot (32 MiB 16K-aligned + PoC cache clean #15)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout v7.0.1
         with:
           repository: UniXNU/DarwinBoot
-          ref: 65b337aa6589121f6cea8305eef38aaa5d839146
+          ref: e27fa7b0708023282b7bc9850e2b913efe96b51c
           path: DarwinBoot
           persist-credentials: false
 
@@ -69,23 +69,20 @@ jobs:
             fi
           done
 
-      - name: Build 8 GiB and 12 GiB SILICIUM_UEFI.fd
+      - name: Build 12 GiB SILICIUM_UEFI.fd
         run: |
           set -euo pipefail
           LLVM_BIN="$(dirname "$(command -v clang)")"
           export MU_ROOT="$PWD/Mu-Silicium"
           export LLVM_BIN
           cd unixnu-tb710uefi
-          TB710FU_RAM_GIB=8 bash ./Scripts/build.sh
           TB710FU_RAM_GIB=12 bash ./Scripts/build.sh
 
-      - name: Upload 8G & 12G UEFI artifacts
+      - name: Upload 12G UEFI artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact v7.0.2
         with:
-          name: tb710fu-uefi-8g-12g-${{ github.run_id }}
+          name: tb710fu-uefi-12g-${{ github.run_id }}
           path: |
-            unixnu-tb710uefi/Artifacts/SILICIUM_UEFI.fd
-            unixnu-tb710uefi/Artifacts/SILICIUM_UEFI.fd.sha256
             unixnu-tb710uefi/Artifacts/12gb/SILICIUM_UEFI.fd
             unixnu-tb710uefi/Artifacts/12gb/SILICIUM_UEFI.fd.sha256
           if-no-files-found: error

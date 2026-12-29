@@ -372,9 +372,9 @@ ActionShortLabel (
 {
   switch (Action) {
     case ACTION_BOOT:
-      return L"UniXNU";
+      return L"macOS";
     case ACTION_PERMANENT:
-      return L"Android";
+      return L"Ubuntu";
     case ACTION_FASTBOOT:
       return L"Fastboot";
     case ACTION_FASTBOOTD:
@@ -432,7 +432,7 @@ BuildPageCards (
     // 0: UniXNU
     UnicodeSPrint (mSubBuf[0], sizeof (mSubBuf[0]), L"%s",
                    (mDefaultAction == ACTION_BOOT) ? L"就绪 · 默认启动" : L"就绪 · 启动系统");
-    mUiState.Cards[0].Title     = L"UniXNU";
+    mUiState.Cards[0].Title     = L"macOS 27.3";
     mUiState.Cards[0].Subtitle  = mSubBuf[0];
     mUiState.Cards[0].Icon      = UI_ICON_UNIXNU;
     mUiState.Cards[0].IconColor = UI_COLOR_ACCENT_SOFT;
@@ -445,7 +445,7 @@ BuildPageCards (
     } else {
       UnicodeSPrint (mSubBuf[1], sizeof (mSubBuf[1]), L"不可用 · 未检出安卓槽");
     }
-    mUiState.Cards[1].Title     = L"Android";
+    mUiState.Cards[1].Title     = L"Ubuntu";
     mUiState.Cards[1].Subtitle  = mSubBuf[1];
     mUiState.Cards[1].Icon      = UI_ICON_ANDROID;
     mUiState.Cards[1].IconColor = UI_COLOR_OK;
@@ -889,7 +889,7 @@ DoSlotSwitch (
   (VOID)Tb710fuBootSlotWriteBcb ("", NULL);
   (VOID)MenuSetPmk8550RebootMode (0x00U);
   (VOID)Tb710fuSlotQuery (&mSlotInfo, NULL, NULL, NULL);
-  ShowToastAndWait (L"已切到安卓槽，正在重启", UI_COLOR_OK, 1200);
+  ShowToastAndWait (L"已切到 Ubuntu 槽，正在重启", UI_COLOR_OK, 1200);
   MenuPsciColdReset ();
   return EFI_SUCCESS;
 }
@@ -981,7 +981,7 @@ ShowSystemInfoModal (
   Count++;
 
   // 3. 安卓槽判定
-  UnicodeSPrint (Rows[Count].Label, sizeof (Rows[Count].Label), L"安卓目标槽");
+  UnicodeSPrint (Rows[Count].Label, sizeof (Rows[Count].Label), L"Ubuntu 目标槽");
   if (mAndroidSlotOk) {
     UnicodeSPrint (Rows[Count].Value, sizeof (Rows[Count].Value), L"槽位 %s（已校验固件槽分离）",
                    Tb710fuSlotName (mAndroidSlot));
